@@ -19,13 +19,12 @@ message db 'workers: allocation, random input or I/O error',10
 message_len = $-message
 section '.bss' writable
 base rq 1
-sorted rq 1
 tids rd 4
 frequency rq 10
 section '.text' executable
 _start:
-    cmp qword [rsp], 2
-    ja fatal
+    cmp qword [rsp], 1
+    jne fatal
     xor edi, edi
     mov eax, 12
     syscall
@@ -35,29 +34,20 @@ _start:
     syscall
     cmp rax, rdi
     jne fatal
-    mov rax, [base]
-    add rax, BYTES
-    mov [sorted], rax
 
-    mov rsi, [base]
-    mov edx, BYTES
+    mov rdi, [base]
+    mov esi, BYTES
 .random:
-    mov eax, 318               ; getrandom
-    mov rdi, rsi              ; буфер
-    mov rsi, rdx              ; сколько осталось
+    mov eax, 318              ; getrandom заполняет весь массив
     xor edx, edx
     syscall
     cmp rax, -4
-    je .restore_random
+    je .random
     test rax, rax
     jle fatal
     add rdi, rax
     sub rsi, rax
-    jz .normalize
-.restore_random:
-    mov rdx, rsi
-    mov rsi, rdi
-    jmp .random
+    jnz .random
 .normalize:
     mov rsi, [base]
     xor ecx, ecx
@@ -71,33 +61,6 @@ _start:
     cmp ecx, N
     jb .number
 
-    ; Необязательный новый файл — копия исходного массива для проверки.
-    cmp qword [rsp], 2
-    jne .spawn_begin
-    mov rdi, [rsp+16]
-    mov esi, 193               ; O_WRONLY|O_CREAT|O_EXCL
-    mov edx, 644o
-    mov eax, 2
-    syscall
-    test rax, rax
-    js fatal
-    mov rdi, rax
-    mov rsi, [base]
-    mov edx, BYTES
-.dump:
-    mov eax, 1
-    syscall
-    cmp rax, -4
-    je .dump
-    test rax, rax
-    jle fatal
-    add rsi, rax
-    sub rdx, rax
-    jnz .dump
-    mov eax, 3
-    syscall
-    test rax, rax
-    js fatal
 .spawn_begin:
     xor r12d, r12d             ; каждый поток получает свой номер
 .spawn:
@@ -129,12 +92,6 @@ _start:
     xor esi, esi
     xor r10d, r10d
     syscall
-    cmp rax, -11              ; значение уже изменилось
-    je .join
-    cmp rax, -4
-    je .join
-    test rax, rax
-    js fatal
     jmp .join
 .next_join:
     inc r12
@@ -154,45 +111,41 @@ _start:
 
 thread_entry:
     mov r13, [base]
-    cmp r12, 0
-    je count5
-    cmp r12, 1
-    je primes
-    cmp r12, 2
-    je common_digit
-    jmp median
-
-count5:
+    cmp r12, 3
+    je median
     xor r14d, r14d
     xor r15d, r15d
-    mov ebx, 5
-.loop:
+.each:
     mov eax, [r13+r14*4]
+    cmp r12, 0
+    je .multiple5
+    cmp r12, 1
+    je .prime
+    mov ebx, 10
+.digit:
+    xor edx, edx
+    div ebx
+    inc qword [frequency+rdx*8]
+    test eax, eax
+    jnz .digit
+    jmp .next
+.multiple5:
+    mov ebx, 5
     xor edx, edx
     div ebx
     test edx, edx
     jnz .next
-    inc r15
-.next:
-    inc r14
-    cmp r14, N
-    jb .loop
-    mov rax, r15
-    jmp report
-
-primes:
-    xor r14d, r14d
-    xor r15d, r15d
-.loop:
-    mov r8d, [r13+r14*4]
-    cmp r8d, 2
+    jmp .count
+.prime:
+    mov r8d, eax
+    cmp eax, 2
     jb .next
     mov ebx, 2
 .divisor:
     mov eax, ebx
     imul eax, ebx
     cmp eax, r8d
-    ja .prime
+    ja .count
     mov eax, r8d
     xor edx, edx
     div ebx
@@ -200,44 +153,30 @@ primes:
     jz .next
     inc ebx
     jmp .divisor
-.prime:
+.count:
     inc r15
 .next:
     inc r14
     cmp r14, N
-    jb .loop
+    jb .each
     mov rax, r15
-    jmp report
-
-common_digit:
-    xor r14d, r14d
-    mov ebx, 10
-.number:
-    mov eax, [r13+r14*4]
-.digit:
-    xor edx, edx
-    div ebx
-    inc qword [frequency+rdx*8]
-    test eax, eax
-    jnz .digit
-    inc r14
-    cmp r14, N
-    jb .number
+    cmp r12, 2
+    jne report
     xor eax, eax
     mov edx, 1
 .maximum:
     mov rcx, [frequency+rdx*8]
     cmp rcx, [frequency+rax*8]
-    jbe .next
+    jbe .next_digit
     mov eax, edx
-.next:
+.next_digit:
     inc edx
     cmp edx, 10
     jb .maximum
     jmp report               ; при равенстве частот — меньшая цифра
 
 median:
-    mov rdi, [sorted]
+    lea rdi, [r13+BYTES]
     xor ecx, ecx
 .copy:
     mov eax, [r13+rcx*4]

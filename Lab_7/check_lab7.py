@@ -100,35 +100,32 @@ def terminal_check():
 def main():
     with tempfile.TemporaryDirectory(prefix='lab7-') as td:
         work = Path(td)
-        sample = None
-        for i in range(12):
-            target = work/f'array{i}.bin'
-            output = subprocess.check_output([str(ROOT/'workers'), str(target)], text=True, timeout=5)
-            values = list(struct.unpack('<716I', target.read_bytes()))
-            assert all(0 <= n <= 9999 for n in values)
-            check_result(output, values)
-            if sample is None:
-                sample = output
-        print('$ ./workers array.bin\n'+sample, end='')
-        print('12 случайных массивов: 716 чисел, 4 результата сверены с Python — OK')
+        sample = subprocess.check_output([str(ROOT/'workers')], text=True, timeout=5)
+        assert sample.splitlines()[-1] == 'all_threads_finished'
+        assert len(re.findall(r'^(\w+) = (\d+)$', sample, re.M)) == 4
+        print('$ ./workers\n'+sample, end='')
 
-        # Контрольные массивы: меняем только источник данных в тестовой сборке.
+        # Подставляем только входной массив; вычисления и clone остаются прежними.
         source = (ROOT/'workers.asm').read_text()
-        before, tail = source.split('    mov rsi, [base]\n    mov edx, BYTES\n.random:', 1)
+        before, tail = source.split('    mov rdi, [base]\n    mov esi, BYTES\n.random:', 1)
         _, after = tail.split('.normalize:', 1)
         fixture_source = (before + '    mov rsi, fixture\n    mov rdi, [base]\n'
                           '    mov ecx, BYTES\n    cld\n    rep movsb\n.normalize:' + after +
                           "\nsection '.data' writable\nfixture file 'fixture.bin'\n")
         (work/'fixture.asm').write_text(fixture_source)
-        fixtures = [[0]*716, [2]*716, [0]*358+[1]*358,
-                    [1]*358+[2]*358, [9999]*716]
-        for values in fixtures:
+        import random
+        rng = random.Random(11)
+        random_cases = [[rng.randrange(10000) for _ in range(716)] for _ in range(12)]
+        special_cases = [[0]*716, [2]*716, [0]*358+[1]*358,
+                         [1]*358+[2]*358, [9999]*716]
+        for values in random_cases+special_cases:
             (work/'fixture.bin').write_bytes(struct.pack('<716I', *values))
             subprocess.run(['fasm','fixture.asm','fixture.o'], cwd=work, check=True, stdout=subprocess.DEVNULL)
             subprocess.run(['ld','fixture.o','-o','fixture'], cwd=work, check=True)
             output = subprocess.check_output([str(work/'fixture')], text=True, timeout=5)
             check_result(output, values)
-        print('Нули, простые, равные частоты, медиана x.5: 5 контрольных массивов — OK')
+        print('12 случайных контрольных массивов: 4 результата сверены с Python — OK')
+        print('Нули, простые, равные частоты, медиана x.5: 5 специальных массивов — OK')
 
         a, b, text = work/'a.txt', work/'b.txt', work/'text.txt'
         a.write_bytes(b'abc123XYZ')
