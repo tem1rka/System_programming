@@ -1,0 +1,7 @@
+*.o
+/launcher
+/workers
+*.bin
+/launcher_screen.png
+/checks.png
+/verification.txt
