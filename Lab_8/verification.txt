@@ -1,0 +1,5 @@
+TCP games against an independent rules model: 84 passed
+Client disconnect: passed
+Fragmented TCP frames: passed
+Connection and argument errors: passed
+Series: 21 rows, minimal term counts and 60-digit reference passed

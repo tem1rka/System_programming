@@ -11,5 +11,6 @@
 | Лабораторная 5 | [Ноутбук](Lab_5/Lab_5.ipynb) | [Colab](https://colab.research.google.com/github/tem1rka/System_programming/blob/main/Lab_5/Lab_5.ipynb) |
 | Лабораторная 6 | [Ноутбук](Lab_6/Lab_6.ipynb) | [Colab](https://colab.research.google.com/github/tem1rka/System_programming/blob/main/Lab_6/Lab_6.ipynb) |
 | Лабораторная 7 | [Ноутбук](Lab_7/Lab_7.ipynb) | [Colab](https://colab.research.google.com/github/tem1rka/System_programming/blob/main/Lab_7/Lab_7.ipynb) |
+| Лабораторная 8 | [Ноутбук](Lab_8/Lab_8.ipynb) | [Colab](https://colab.research.google.com/github/tem1rka/System_programming/blob/main/Lab_8/Lab_8.ipynb) |
 
 В Colab: подключить среду выполнения и выполнить все ячейки сверху вниз. Код, команды сборки, проверки и изображения вывода включены в каждый ноутбук.
